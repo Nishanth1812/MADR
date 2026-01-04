@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
-import { analyzeImage, SceneDescription } from '../services/multimodal';
+import { analyzeImage } from '../services/multimodal';
+import type { SceneDescription } from '../services/multimodal';
 
 interface UseMultimodalReturn {
   analyze: (imageBase64: string, ocrText?: string) => Promise<SceneDescription>;

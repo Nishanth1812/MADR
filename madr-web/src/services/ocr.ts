@@ -16,11 +16,7 @@ export interface OCRResult {
   };
 }
 
-interface TextBox {
-  points: number[][];
-  text: string;
-  score: number;
-}
+
 
 // Model paths
 const MODEL_PATH = '/models/paddleocr.onnx';
@@ -65,7 +61,7 @@ export async function initOCR(): Promise<void> {
  * Preprocess image for OCR inference
  */
 function preprocessImage(imageData: ImageData): Float32Array {
-  const { data, width, height } = imageData;
+  const { data: _data, width, height } = imageData;
   const targetSize = 640;
   
   // Create a temporary canvas for resizing
@@ -131,9 +127,9 @@ export async function runOCR(imageData: ImageData): Promise<OCRResult[]> {
  * Parse OCR model output
  */
 function parseOCRResults(
-  results: ort.InferenceSession.OnnxValueMapType,
-  originalWidth: number,
-  originalHeight: number
+  _results: ort.InferenceSession.OnnxValueMapType,
+  _originalWidth: number,
+  _originalHeight: number
 ): OCRResult[] {
   const ocrResults: OCRResult[] = [];
   

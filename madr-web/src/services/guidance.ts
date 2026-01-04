@@ -148,7 +148,6 @@ function calculateConfidence(
   }
 
   // Check edge strength in detected regions
-  const padding = 10;
   let edgeSum = 0;
   let edgeCount = 0;
 

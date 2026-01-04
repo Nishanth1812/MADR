@@ -1,7 +1,8 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import CameraCapture from './components/CameraCapture';
 import ResultsDisplay from './components/ResultsDisplay';
 import DocumentHistory from './components/DocumentHistory';
+import { CameraIcon, SparklesIcon, HistoryIcon, AlertIcon, XIcon } from './components/Icons';
 import { useOCR } from './hooks/useOCR';
 import { useMultimodal } from './hooks/useMultimodal';
 import { useStorage } from './hooks/useStorage';
@@ -25,35 +26,26 @@ function App() {
   const { analyze } = useMultimodal();
   const { saveDoc, documents } = useStorage();
 
-  // Setup accessibility features on mount
   useEffect(() => {
     setupSkipLink();
-    
-    // Check browser support
     const support = checkBrowserSupport();
-    if (!support.camera) {
-      console.warn('Camera not supported');
-    }
+    if (!support.camera) console.warn('Camera not supported');
   }, []);
 
-  // Handle image capture
   const handleCapture = useCallback(async (imageData: string) => {
     setCapturedImage(imageData);
     setIsProcessing(true);
     setError(null);
     setView('results');
-    
-    announce('Image captured. Processing document...');
+    announce('Processing document...');
 
     try {
       const ocrResult = await processImage(imageData);
       setOcrResults(ocrResult);
-
       const ocrText = ocrResult.map(r => r.text).join(' ');
       const scene = await analyze(imageData, ocrText);
       setSceneDescription(scene);
-
-      announce('Document processed successfully.');
+      announce('Document processed.');
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Processing failed';
       setError(errorMessage);
@@ -63,21 +55,17 @@ function App() {
     }
   }, [processImage, analyze]);
 
-  // Handle save document
   const handleSave = useCallback(async () => {
     if (!capturedImage) return;
-
     try {
       await saveDoc(capturedImage, ocrResults, sceneDescription?.description || '');
-      announce('Document saved successfully');
+      announce('Document saved');
       handleRetry();
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Save failed';
-      setError(errorMessage);
+      setError(err instanceof Error ? err.message : 'Save failed');
     }
   }, [capturedImage, ocrResults, sceneDescription, saveDoc]);
 
-  // Handle retry/reset
   const handleRetry = useCallback(() => {
     setCapturedImage(null);
     setOcrResults([]);
@@ -86,76 +74,62 @@ function App() {
     setView('camera');
   }, []);
 
-  // Handle document selection from history
-  const handleDocumentSelect = useCallback((doc: Document) => {
-    console.log('Selected document:', doc);
-  }, []);
+  const handleDocumentSelect = useCallback((_doc: Document) => {}, []);
+
+  const navItems: { id: View; label: string; icon: React.ReactNode; disabled?: boolean }[] = [
+    { id: 'camera', label: 'Capture', icon: <CameraIcon /> },
+    { id: 'results', label: 'Results', icon: <SparklesIcon />, disabled: !capturedImage },
+    { id: 'history', label: 'History', icon: <HistoryIcon /> },
+  ];
 
   return (
-    <div className="min-h-screen relative overflow-hidden">
-      {/* Skip link for accessibility */}
-      <a id="skip-link" href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
-
-      {/* Decorative floating orbs */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-        <div className="absolute top-1/4 -left-32 w-64 h-64 bg-indigo-500/20 rounded-full blur-3xl float-element" />
-        <div className="absolute top-1/3 -right-32 w-96 h-96 bg-purple-500/15 rounded-full blur-3xl float-element" style={{ animationDelay: '-2s' }} />
-        <div className="absolute -bottom-32 left-1/4 w-80 h-80 bg-cyan-500/15 rounded-full blur-3xl float-element" style={{ animationDelay: '-4s' }} />
-      </div>
+    <div className="min-h-screen flex flex-col relative z-10">
+      <a id="skip-link" href="#main-content" className="skip-link">Skip to content</a>
 
       {/* Header */}
-      <header className="glass sticky top-0 z-50 border-b border-white/5">
-        <div className="max-w-5xl mx-auto px-6 py-5">
+      <header className="border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/80 backdrop-blur-xl sticky top-0 z-50">
+        <div className="max-w-5xl mx-auto px-5 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              {/* Animated logo */}
-              <div className="relative w-12 h-12">
-                <div className="absolute inset-0 bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 rounded-2xl animate-pulse" style={{ animationDuration: '3s' }} />
-                <div className="absolute inset-1 bg-slate-900 rounded-xl flex items-center justify-center">
-                  <span className="text-2xl">📄</span>
-                </div>
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#667eea] to-[#764ba2] flex items-center justify-center shadow-lg shadow-[#667eea]/25">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round">
+                  <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+                  <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+                  <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+                  <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+                  <line x1="7" y1="12" x2="17" y2="12" />
+                </svg>
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-shimmer">MADR</h1>
-                <p className="text-xs text-slate-500 tracking-wider uppercase">Document Reader</p>
+                <h1 className="text-xl font-semibold text-gradient">MADR</h1>
+                <p className="text-xs text-[var(--text-muted)]">Accessible Document Reader</p>
               </div>
             </div>
             
-            {/* Status indicator */}
-            <div className="hidden sm:flex items-center gap-3 glass-card px-4 py-2 rounded-full">
-              <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-              <span className="text-sm text-slate-400">Ready</span>
+            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+              <span className="status-dot"></span>
+              <span>Ready</span>
             </div>
           </div>
         </div>
       </header>
 
       {/* Navigation */}
-      <nav className="glass border-b border-white/5" aria-label="Main navigation">
-        <div className="max-w-5xl mx-auto px-6">
+      <nav className="border-b border-[var(--border-subtle)] bg-[var(--bg-tertiary)]/50 backdrop-blur-sm" aria-label="Main">
+        <div className="max-w-5xl mx-auto px-5">
           <div className="flex">
-            {(['camera', 'results', 'history'] as View[]).map((tab) => (
+            {navItems.map((item) => (
               <button
-                key={tab}
-                onClick={() => setView(tab)}
-                disabled={tab === 'results' && !capturedImage}
-                className={`
-                  nav-tab flex-1 flex items-center justify-center gap-3 py-5
-                  ${view === tab ? 'active' : ''}
-                  ${tab === 'results' && !capturedImage ? 'opacity-40 cursor-not-allowed' : ''}
-                `}
-                aria-current={view === tab ? 'page' : undefined}
+                key={item.id}
+                onClick={() => setView(item.id)}
+                disabled={item.disabled}
+                className={`nav-link flex-1 ${view === item.id ? 'active' : ''} ${item.disabled ? 'opacity-30 cursor-not-allowed' : ''}`}
+                aria-current={view === item.id ? 'page' : undefined}
               >
-                <span className="text-xl" aria-hidden="true">
-                  {tab === 'camera' ? '📷' : tab === 'results' ? '✨' : '📚'}
-                </span>
-                <span className="font-medium capitalize">{tab}</span>
-                {tab === 'history' && documents.length > 0 && (
-                  <span className="bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-xs px-2.5 py-1 rounded-full font-bold shadow-lg shadow-indigo-500/30">
-                    {documents.length}
-                  </span>
+                {item.icon}
+                <span>{item.label}</span>
+                {item.id === 'history' && documents.length > 0 && (
+                  <span className="badge">{documents.length}</span>
                 )}
               </button>
             ))}
@@ -163,94 +137,42 @@ function App() {
         </div>
       </nav>
 
-      {/* Main content */}
-      <main 
-        id="main-content" 
-        className="max-w-5xl mx-auto px-6 py-8"
-        tabIndex={-1}
-      >
-        {/* Error banner */}
+      {/* Main */}
+      <main id="main-content" className="flex-1 max-w-5xl mx-auto w-full px-5 py-6" tabIndex={-1}>
         {error && (
-          <div 
-            role="alert" 
-            className="glass-card bg-red-500/10 border-red-500/30 p-5 mb-8 flex items-center gap-4"
-          >
-            <div className="w-12 h-12 bg-red-500/20 rounded-xl flex items-center justify-center flex-shrink-0">
-              <span className="text-2xl">⚠️</span>
+          <div className="alert alert-error mb-6 animate-fade-in" role="alert">
+            <AlertIcon className="icon-lg flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="font-medium">Error</p>
+              <p className="text-sm opacity-80">{error}</p>
             </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-red-300 mb-1">Something went wrong</h3>
-              <p className="text-sm text-red-400/80">{error}</p>
-            </div>
-            <button 
-              onClick={() => setError(null)}
-              className="p-2 text-red-400 hover:text-white hover:bg-red-500/20 rounded-xl transition-all"
-              aria-label="Dismiss error"
-            >
-              ✕
+            <button onClick={() => setError(null)} className="btn btn-ghost btn-icon" aria-label="Dismiss">
+              <XIcon />
             </button>
           </div>
         )}
 
-        {/* View content with transitions */}
-        <div className="relative">
-          {view === 'camera' && (
-            <section 
-              aria-label="Document capture"
-              className="animate-in fade-in slide-in-from-bottom-4 duration-500"
-            >
-              <CameraCapture 
-                onCapture={handleCapture}
-                onError={(err) => setError(err)}
-              />
-            </section>
-          )}
-
+        <div className="animate-fade-in">
+          {view === 'camera' && <CameraCapture onCapture={handleCapture} onError={setError} />}
           {view === 'results' && (
-            <section 
-              aria-label="Document analysis results"
-              className="animate-in fade-in slide-in-from-bottom-4 duration-500"
-            >
-              <ResultsDisplay
-                image={capturedImage}
-                ocrResults={ocrResults}
-                sceneDescription={sceneDescription}
-                isProcessing={isProcessing}
-                onSave={handleSave}
-                onRetry={handleRetry}
-              />
-            </section>
+            <ResultsDisplay
+              image={capturedImage}
+              ocrResults={ocrResults}
+              sceneDescription={sceneDescription}
+              isProcessing={isProcessing}
+              onSave={handleSave}
+              onRetry={handleRetry}
+            />
           )}
-
-          {view === 'history' && (
-            <section 
-              aria-label="Document history"
-              className="animate-in fade-in slide-in-from-bottom-4 duration-500"
-            >
-              <DocumentHistory onDocumentSelect={handleDocumentSelect} />
-            </section>
-          )}
+          {view === 'history' && <DocumentHistory onDocumentSelect={handleDocumentSelect} />}
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="glass border-t border-white/5 mt-auto">
-        <div className="max-w-5xl mx-auto px-6 py-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-slate-500">
-              Built with ❤️ for accessibility
-            </p>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2 text-sm text-slate-500">
-                <span className="w-2 h-2 bg-emerald-500 rounded-full" />
-                <span>PWA Ready</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-slate-500">
-                <span className="w-2 h-2 bg-indigo-500 rounded-full" />
-                <span>WCAG 2.1 AA</span>
-              </div>
-            </div>
-          </div>
+      <footer className="border-t border-[var(--border-subtle)] py-4 mt-auto bg-[var(--bg-secondary)]/50">
+        <div className="max-w-5xl mx-auto px-5 flex items-center justify-between">
+          <p className="text-sm text-[var(--text-muted)]">MADR v1.0</p>
+          <p className="text-sm text-[var(--text-muted)]">WCAG 2.1 AA Compliant</p>
         </div>
       </footer>
     </div>

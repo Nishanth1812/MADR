@@ -1,26 +1,21 @@
-import React, { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import { useCamera } from '../hooks/useCamera';
 import DocumentGuide from './DocumentGuide';
+import { CameraIcon, UploadIcon, AlertIcon } from './Icons';
 
 interface CameraCaptureProps {
   onCapture: (imageData: string) => void;
   onError?: (error: string) => void;
 }
 
-const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onError }) => {
+const CameraCapture = ({ onCapture, onError }: CameraCaptureProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [confidence, setConfidence] = useState(0);
   const [shouldAutoCapture, setShouldAutoCapture] = useState(false);
   
-  const { 
-    stream, 
-    error: cameraError, 
-    isLoading, 
-    startCamera, 
-    stopCamera 
-  } = useCamera();
+  const { stream, error: cameraError, isLoading, startCamera, stopCamera } = useCamera();
 
   useEffect(() => {
     startCamera();
@@ -39,13 +34,9 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onError }) => 
     }
   }, [cameraError, onError]);
 
-  const handleDetectionResult = useCallback((result: { 
-    confidence: number; 
-    shouldCapture: boolean; 
-  }) => {
+  const handleDetectionResult = useCallback((result: { confidence: number; shouldCapture: boolean }) => {
     setConfidence(result.confidence);
     setShouldAutoCapture(result.shouldCapture);
-    
     if (result.confidence > 0.8 && 'vibrate' in navigator) {
       navigator.vibrate(50);
     }
@@ -53,13 +44,11 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onError }) => 
 
   const captureImage = useCallback(() => {
     if (!videoRef.current || !canvasRef.current) return;
-    
     setIsCapturing(true);
     
     const video = videoRef.current;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
-    
     if (!ctx) return;
     
     canvas.width = video.videoWidth;
@@ -72,7 +61,6 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onError }) => 
     if ('vibrate' in navigator) {
       navigator.vibrate([100, 50, 100]);
     }
-    
     setIsCapturing(false);
   }, [onCapture]);
 
@@ -83,42 +71,37 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onError }) => 
     }
   }, [shouldAutoCapture, confidence, captureImage]);
 
-  const getConfidenceGradient = () => {
-    if (confidence > 0.8) return 'from-emerald-500 to-teal-400';
-    if (confidence > 0.5) return 'from-amber-500 to-orange-400';
-    return 'from-rose-500 to-pink-400';
+  const getConfidenceInfo = () => {
+    if (confidence > 0.8) return { label: 'Ready to capture', color: 'success', accent: 'var(--success)' };
+    if (confidence > 0.5) return { label: 'Adjust position', color: 'warning', accent: 'var(--warning)' };
+    return { label: 'Position document in frame', color: 'error', accent: 'var(--error)' };
   };
 
-  const getConfidenceMessage = () => {
-    if (confidence > 0.8) return '✓ Document detected - Ready!';
-    if (confidence > 0.5) return '◐ Adjust position slightly';
-    return '○ Position document in frame';
-  };
+  const info = getConfidenceInfo();
 
   if (isLoading) {
     return (
-      <div className="glass-card p-12 flex flex-col items-center justify-center min-h-[500px]" role="status" aria-live="polite">
-        <div className="loader-orbit mb-8">
-          <span></span>
-          <span></span>
-          <span></span>
+      <div className="card card-glow p-16 flex flex-col items-center justify-center min-h-[450px]">
+        <div className="relative mb-6">
+          <div className="spinner spinner-lg"></div>
+          <div className="absolute inset-0 blur-xl bg-[var(--text-accent)] opacity-30"></div>
         </div>
-        <h2 className="text-xl font-semibold text-white mb-2">Initializing Camera</h2>
-        <p className="text-slate-400">Requesting camera access...</p>
+        <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-1">Initializing Camera</h2>
+        <p className="text-sm text-[var(--text-muted)]">Requesting access...</p>
       </div>
     );
   }
 
   if (cameraError) {
     return (
-      <div className="glass-card p-12 text-center" role="alert">
-        <div className="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-rose-500/20 to-pink-500/20 rounded-3xl flex items-center justify-center">
-          <span className="text-5xl">📵</span>
+      <div className="card card-glow p-12 text-center">
+        <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-[var(--error)]/20 to-[var(--error)]/5 flex items-center justify-center mx-auto mb-6 border border-[var(--error)]/20">
+          <AlertIcon className="icon-xl text-[var(--error)]" />
         </div>
-        <h2 className="text-2xl font-bold text-white mb-3">Camera Unavailable</h2>
-        <p className="text-slate-400 mb-8 max-w-md mx-auto">{cameraError}</p>
+        <h2 className="text-xl font-semibold text-[var(--text-primary)] mb-2">Camera Unavailable</h2>
+        <p className="text-[var(--text-secondary)] mb-8 max-w-md mx-auto">{cameraError}</p>
         
-        <label className="btn-primary inline-flex items-center gap-3 cursor-pointer">
+        <label className="btn btn-primary cursor-pointer inline-flex">
           <input
             type="file"
             accept="image/*"
@@ -135,122 +118,74 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onError }) => 
               }
             }}
           />
-          <span>📤</span>
-          <span>Upload Image Instead</span>
+          <UploadIcon />
+          <span>Upload Image</span>
         </label>
       </div>
     );
   }
 
   return (
-    <div className="glass-card overflow-hidden">
+    <div className="card card-glow overflow-hidden">
       {/* Camera viewport */}
-      <div className="relative bg-black aspect-[3/4] sm:aspect-video overflow-hidden">
+      <div className="relative bg-black aspect-[4/3] sm:aspect-video">
         <video
           ref={videoRef}
           autoPlay
           playsInline
           muted
           className="w-full h-full object-cover"
-          aria-label="Live camera feed for document capture"
+          aria-label="Camera feed"
         />
         
-        {/* Document guidance overlay */}
-        <DocumentGuide 
-          videoRef={videoRef} 
-          onDetectionResult={handleDetectionResult}
-        />
-        
-        <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
-        
-        {/* Cinematic vignette */}
-        <div 
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: 'radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%)'
-          }}
-          aria-hidden="true"
-        />
+        <DocumentGuide videoRef={videoRef} onDetectionResult={handleDetectionResult} />
+        <canvas ref={canvasRef} className="hidden" />
         
         {/* Top gradient overlay */}
-        <div 
-          className="absolute top-0 left-0 right-0 h-32 pointer-events-none"
-          style={{
-            background: 'linear-gradient(to bottom, rgba(0,0,0,0.7), transparent)'
-          }}
-          aria-hidden="true"
-        />
-
-        {/* Confidence indicator - top */}
-        <div className="absolute top-0 left-0 right-0 p-6" role="status" aria-live="polite">
-          <div className="glass-card p-4">
+        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent pointer-events-none" />
+        
+        {/* Confidence indicator */}
+        <div className="absolute top-4 left-4 right-4">
+          <div className="bg-black/60 backdrop-blur-xl rounded-xl p-4 border border-white/10">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-slate-300">Detection Confidence</span>
-              <span className={`text-lg font-bold bg-gradient-to-r ${getConfidenceGradient()} bg-clip-text text-transparent`}>
-                {Math.round(confidence * 100)}%
-              </span>
+              <span className="text-sm font-medium text-white/70">Detection Confidence</span>
+              <span className="text-sm font-bold text-white">{Math.round(confidence * 100)}%</span>
             </div>
             
-            <div className="h-2 bg-slate-800/80 rounded-full overflow-hidden">
-              <div 
-                className={`h-full bg-gradient-to-r ${getConfidenceGradient()} transition-all duration-300 ease-out`}
-                style={{ width: `${confidence * 100}%` }}
-                role="progressbar"
-                aria-valuenow={Math.round(confidence * 100)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              />
+            <div className="progress-bar">
+              <div className={`progress-bar-fill ${info.color}`} style={{ width: `${confidence * 100}%` }} />
             </div>
             
-            <p className={`mt-3 text-sm font-medium bg-gradient-to-r ${getConfidenceGradient()} bg-clip-text text-transparent`}>
-              {getConfidenceMessage()}
-            </p>
+            <p className="text-sm font-medium mt-3" style={{ color: info.accent }}>{info.label}</p>
           </div>
         </div>
 
-        {/* Capture button - bottom */}
+        {/* Bottom gradient overlay */}
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/80 to-transparent pointer-events-none" />
+
+        {/* Capture button */}
         <div className="absolute bottom-8 left-0 right-0 flex justify-center">
           <button
             onClick={captureImage}
             disabled={isCapturing || confidence < 0.3}
-            className={`
-              capture-btn
-              ${confidence > 0.8 ? 'ready' : ''}
-              ${isCapturing ? 'opacity-50 cursor-not-allowed' : ''}
-              ${confidence < 0.3 ? 'opacity-30 cursor-not-allowed' : ''}
-            `}
-            aria-label={
-              isCapturing 
-                ? 'Capturing image...' 
-                : confidence > 0.8 
-                  ? 'Capture document - ready' 
-                  : 'Capture document'
-            }
+            className={`capture-btn ${confidence > 0.8 ? 'ready' : ''}`}
+            aria-label="Capture document"
           >
-            <span className="sr-only">
-              {isCapturing ? 'Capturing...' : 'Capture Document'}
-            </span>
+            <span className="capture-btn-inner"></span>
           </button>
         </div>
-
-        {/* Corner accent decorations */}
-        <div className="absolute bottom-0 left-0 right-0 h-32 pointer-events-none" 
-          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.7), transparent)' }} 
-          aria-hidden="true" 
-        />
       </div>
 
-      {/* Instructions footer */}
-      <div className="p-6 bg-gradient-to-r from-slate-900/50 to-slate-800/50">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 bg-gradient-to-br from-indigo-500/20 to-purple-500/20 rounded-xl flex items-center justify-center flex-shrink-0">
-            <span className="text-2xl">💡</span>
+      {/* Instructions */}
+      <div className="p-5 border-t border-[var(--border-subtle)] bg-[var(--bg-tertiary)]/50">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[var(--text-accent)]/20 to-transparent flex items-center justify-center flex-shrink-0">
+            <CameraIcon className="icon text-[var(--text-accent)]" />
           </div>
           <div>
-            <h3 className="font-semibold text-white mb-1">Capture Tips</h3>
-            <p className="text-sm text-slate-400">
-              Hold your device steady and ensure the document fills most of the frame. 
-              Good lighting helps achieve better results.
+            <p className="text-sm font-medium text-[var(--text-primary)]">Capture Tips</p>
+            <p className="text-sm text-[var(--text-muted)] mt-1">
+              Hold steady and ensure the document fills the frame. Good lighting improves accuracy.
             </p>
           </div>
         </div>
